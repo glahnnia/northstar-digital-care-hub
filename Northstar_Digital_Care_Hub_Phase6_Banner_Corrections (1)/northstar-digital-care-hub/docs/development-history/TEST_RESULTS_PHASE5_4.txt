@@ -1,0 +1,4 @@
+Executed: python -m unittest discover -s tests -p "test_*.py" -q
+Result: Ran 95 tests, OK.
+SQLite integrity_check: ok; foreign_key_check: 0.
+Residual SQLite ResourceWarnings remain; see PHASE5_4_FINAL_ACCEPTANCE.md.

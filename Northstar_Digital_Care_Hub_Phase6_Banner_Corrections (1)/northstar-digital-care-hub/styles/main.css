@@ -1,0 +1,74 @@
+:root { --emerald:#173D2B; --gold:#B58B35; --ivory:#FAF8F0; }
+.stApp { background:#FAF8F0; color:#25382E; }
+
+/* Keep the Streamlit toolbar accessible while matching the page background. */
+header[data-testid="stHeader"] {
+    background:#FAF8F0 !important;
+    color:#173D2B !important;
+}
+[data-testid="stAppViewContainer"] .block-container {
+    padding-top:4.5rem !important;
+}
+
+/* Clear, high-contrast sidebar navigation. */
+section[data-testid="stSidebar"] {
+    background:#EAF0E7 !important;
+}
+section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
+section[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] *,
+section[data-testid="stSidebar"] [data-testid="stCaptionContainer"],
+section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] *,
+section[data-testid="stSidebar"] [role="radiogroup"] label,
+section[data-testid="stSidebar"] [role="radiogroup"] label * {
+    color:#173D2B !important;
+    -webkit-text-fill-color:#173D2B !important;
+    opacity:1 !important;
+}
+section[data-testid="stSidebar"] hr { border-color:#B8CDBD !important; }
+section[data-testid="stSidebar"] [role="radiogroup"] label:hover {
+    background:rgba(23,61,43,.08);
+    border-radius:7px;
+}
+
+h1, h2, h3 { color:#173D2B !important; letter-spacing:-.02em; }
+[data-testid="stMetric"] {
+    background:#FFFFFF;
+    border:1px solid #DAE5D9;
+    border-top:4px solid #B58B35;
+    border-radius:10px;
+    padding:15px 18px;
+    box-shadow:0 2px 8px rgba(20,55,36,.04);
+}
+[data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * {
+    color:#44614E !important;
+}
+[data-testid="stMetricValue"], [data-testid="stMetricValue"] * {
+    color:#173D2B !important;
+}
+div[data-testid="stDataFrame"] { border:1px solid #DCE8DB; border-radius:8px; }
+.ns-sub { color:#53685B; font-size:1rem; margin-bottom:1.8rem; }
+.ns-kicker { text-transform:uppercase; font-size:.75rem; letter-spacing:.16em; font-weight:700; color:#987221; }
+.ns-notice {
+    background:#F1F0E8;
+    border-left:4px solid #B58B35;
+    padding:11px 14px;
+    font-size:.88rem;
+    border-radius:4px;
+    margin:12px 0 24px;
+    color:#435448;
+}
+
+/* Phase 4.3: readable informational, warning and success alert text. */
+[data-testid="stAlert"] { border-radius:8px !important; }
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] span,
+[data-testid="stAlert"] [data-testid="stMarkdownContainer"],
+[data-testid="stAlert"] [data-testid="stMarkdownContainer"] * {
+    color:#173D2B !important;
+    -webkit-text-fill-color:#173D2B !important;
+    opacity:1 !important;
+}
+[data-testid="stAlert"]:has([data-testid="stNotificationContentInfo"]) {
+    background:#E3EEE5 !important;
+    border-left:4px solid #B58B35 !important;
+}

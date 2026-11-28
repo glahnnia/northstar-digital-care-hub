@@ -1,0 +1,1 @@
+PASS: 35 tables, 17 allowed transitions; reference data, FK checks, invalid transitions, closure, append-only history, and active ownership guards

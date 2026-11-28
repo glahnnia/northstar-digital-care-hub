@@ -1,0 +1,47 @@
+{
+  "seed": 20261128,
+  "historical_window": "2025-11-01 through 2026-10-31 UTC",
+  "simulation_as_of": "2026-11-15T23:59:00Z",
+  "fictional_time_zone": "America/Los_Angeles",
+  "counts": {
+    "service_locations": 6,
+    "teams": 4,
+    "staff": 30,
+    "synthetic_clients": 2600,
+    "referrals": 3000,
+    "referral_needs": 4760,
+    "priority_assessments": 3219,
+    "referral_status_history": 16986,
+    "staff_assignments": 2719,
+    "outreach_attempts": 5641,
+    "referral_sla_obligations": 3000,
+    "sla_events": 6000,
+    "escalations": 700,
+    "escalation_events": 2110,
+    "audit_events": 16986,
+    "referral_resources": 2363
+  },
+  "current_referral_statuses": {
+    "Assigned": 43,
+    "Awaiting Information": 82,
+    "Closed": 2082,
+    "In Progress": 717,
+    "Ready for Assignment": 76
+  },
+  "closure_outcomes": {
+    "ADMIN_OTHER": 38,
+    "DECLINED": 207,
+    "DUPLICATE": 46,
+    "NEED_MET": 609,
+    "NEED_UNMET": 776,
+    "OUT_OF_SCOPE": 39,
+    "PARTIALLY_MET": 261,
+    "UNREACHABLE": 106
+  },
+  "notes": [
+    "Synthetic names and organizations only",
+    "This generator is a snapshot builder, not a policy-authorizing workflow engine",
+    "Changes in priority are historized; Phase 3 engine must recalculate a superseding SLA obligation on change",
+    "Holiday calendar uses illustrative closures, not an asserted employer calendar"
+  ]
+}
