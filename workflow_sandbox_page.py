@@ -7,6 +7,8 @@ from workflow_sandbox import (
     new_token, sandbox_path, create_workspace, reset_workspace, sandbox_time,
     rows, staff, referrals, open_escalations, recent_audit, create_training_referral,
     transition_referral, outreach, change_escalation, recommendation,
+    need_categories, documented_needs, record_need, request_priority,
+    latest_priority_assessment, confirm_priority,
     approve_assignment, apply_capacity_scenario, integrity,
     escalation_reviewer_scope, reassign_escalation_reviewer,
 )
@@ -79,6 +81,52 @@ def render_sandbox():
             index=next((i for i,key in enumerate(names) if opts[key]['referral_id']==previous),0)
             chosen=opts[st.selectbox('Referral to update',names,index=index,key='sandbox_case')]
             st.caption(f"Referral code: {chosen['referral_code']} · Internal database ID: {chosen['referral_id']} · Current status: {chosen['current_status']} · Current owner: {chosen['owner_code'] or 'Unassigned'}")
+            if chosen['current_status'] in ('Received','Under Review','Awaiting Information'):
+                st.markdown('### Document referral needs')
+                st.caption('Record at least one fictional client need before reviewing a priority.')
+                needs=documented_needs(db,chosen['referral_id'])
+                if needs:
+                    st.dataframe(needs,hide_index=True,use_container_width=True)
+                categories=need_categories(db)
+                category_options={row['category_name']:row['category_code'] for row in categories}
+                need_category=st.selectbox('Referral need category',list(category_options),
+                                            key='need_category')
+                need_notes=st.text_input('Description of referral need',
+                                         placeholder='Describe the fictional client need',
+                                         key='need_notes')
+                safety_flag=st.checkbox('Immediate safety concern',key='need_safety',
+                                         help='Illustrative safety flag, not clinical triage or an emergency alert.')
+                if st.button('Save referral need',key='need_save'):
+                    _run(lambda: f"Referral need recorded as #{record_need(db,chosen['referral_id'],actor_id=actor,category_code=category_options[need_category],notes=need_notes,safety_flag=safety_flag,action_index=st.session_state['sandbox_step'])}.")
+                st.markdown('### Review and confirm priority')
+                st.caption('A recommendation is not a confirmed priority. Review and explicitly confirm it.')
+                info_only=st.checkbox('Information-only request',key='priority_information_only')
+                if st.button('Generate priority recommendation',key='priority_recommend'):
+                    def assess_priority():
+                        assessment_id,result=request_priority(
+                            db,chosen['referral_id'],actor_id=actor,
+                            information_only=info_only,action_index=st.session_state['sandbox_step'])
+                        return f"Priority assessment #{assessment_id} recommends {result.priority or 'human review'}."
+                    _run(assess_priority)
+                assessment=latest_priority_assessment(db,chosen['referral_id'])
+                if assessment:
+                    st.caption('Recommendation explanation: '+assessment['explanation'])
+                    if assessment['confirmed_priority'] is not None:
+                        st.success('Confirmed priority: '+assessment['confirmed_priority'])
+                    elif assessment['recommended_priority'] is None:
+                        st.warning('A priority could not be recommended. Document relevant needs and request a new assessment.')
+                    else:
+                        possible=['Critical','High','Standard','Routine']
+                        recommended=assessment['recommended_priority']
+                        confirmed=st.selectbox(
+                            'Confirmed priority',possible,index=possible.index(recommended),
+                            key=f"confirm_priority_{assessment['assessment_id']}")
+                        override=st.text_input(
+                            'Reason for changing recommended priority',
+                            key=f"priority_override_{assessment['assessment_id']}") if confirmed!=recommended else None
+                        if st.button('Confirm priority',key='priority_confirm'):
+                            _run(lambda: f"Priority confirmed as {confirmed} (assessment #{confirm_priority(db,assessment['assessment_id'],actor_id=actor,confirmed_priority=confirmed,override_reason=override,action_index=st.session_state['sandbox_step'])}).")
+                st.divider()
             states=['Under Review','Awaiting Information','Ready for Assignment','Assigned','In Progress','Closed']
             if chosen['current_status']=='Closed': states=['Under Review']
             next_status=st.selectbox('Requested new status',states,key='sandbox_new_status')
