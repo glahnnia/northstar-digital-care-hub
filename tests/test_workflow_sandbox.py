@@ -44,6 +44,19 @@ class WorkflowSandboxTests(unittest.TestCase):
         self.assertEqual(ws.integrity(self.db),('ok',[]))
         self.assertFalse(any(r['referral_id']==rid for r in ws.referrals(self.db)))
 
+    def test_resume_clock_after_refresh_preserves_existing_workspace(self):
+        self.assertEqual(ws.resume_action_step(self.db),1)
+        rid,_=ws.create_training_referral(self.db,actor_id=1,action_index=1)
+        self.assertEqual(ws.resume_action_step(self.db),2)
+        ws.record_need(self.db,rid,actor_id=1,category_code='FOOD',
+                       notes='Synthetic food need',safety_flag=False,action_index=2)
+        self.assertEqual(ws.resume_action_step(self.db),3)
+        # A fresh Streamlit session can reopen the same token file and continue.
+        reopened=ws.sandbox_path(self.token)
+        self.assertEqual(reopened,self.db)
+        self.assertEqual(ws.resume_action_step(reopened),3)
+        self.assertTrue(any(r['referral_id']==rid for r in ws.referrals(reopened)))
+
     def test_referral_status_rejects_unauthorized_and_invalid(self):
         rid,code=ws.create_training_referral(self.db,actor_id=1,action_index=1)
         with self.assertRaises(WorkflowError):
