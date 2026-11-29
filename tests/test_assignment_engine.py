@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 from workflow.assignment_engine import AssignmentEngine, WorkflowError, RULE_VERSION
 from workflow.referral_engine import ReferralEngine
+from tests.referral_fixtures import prepare_referral
 
 ROOT=Path(__file__).resolve().parents[1]
 SRC=ROOT/'database/northstar_care_hub.sqlite'
@@ -26,11 +27,9 @@ class AssignmentTests(unittest.TestCase):
         self.rid=self.base.create_referral(actor_id=1,referral_code='NS-ASG-TEST',client_id=1,
                               department_id=1,location_id=1,received_at_utc=T0)
         self.base.change_status(self.rid,actor_id=1,new_status='Under Review',reason='Reviewed',at_utc=T1)
+        prepare_referral(self.db,self.rid,at_utc=T1)
         self.base.change_status(self.rid,actor_id=1,new_status='Ready for Assignment',reason='Intake complete',at_utc=T1)
         with closing(sqlite3.connect(self.db)) as con, con:
-            con.execute('UPDATE referrals SET current_priority=? WHERE referral_id=?',('Standard',self.rid))
-            con.execute('''INSERT INTO referral_needs(referral_id,category_code,reported_at_utc)
-                    VALUES(?,?,?)''',(self.rid,'FOOD',T0))
             con.execute('UPDATE staff SET capacity_units=200 WHERE staff_id BETWEEN 1 AND 6')
     def tearDown(self): self.temp.cleanup()
     def sql(self,query,args=()):
