@@ -1,0 +1,31 @@
+name: Northstar regression tests
+
+on:
+  push:
+    branches:
+      - main
+      - feature/referral-needs-triage-flow
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt -r requirements-dev.txt
+      - name: Test application rules and database integrity
+        run: python -W always::ResourceWarning -m pytest tests -q
+      - name: Validate synthetic database
+        run: |
+          python tests/validate_schema.py
+          python tests/validate_synthetic_data.py

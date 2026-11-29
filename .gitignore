@@ -1,0 +1,25 @@
+# Local simulation databases and private workspace state
+.local_workspaces/
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Local settings and secrets
+.env
+.env.*
+!.env.example
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/

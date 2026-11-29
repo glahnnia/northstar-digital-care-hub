@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import workflow_sandbox as ws
 from workflow.referral_engine import WorkflowError
+from tests.referral_fixtures import prepare_referral
 from assignment_preview import preview_choices
 
 SOURCE = ws.DEFAULT_DB
@@ -43,6 +44,19 @@ class WorkflowSandboxTests(unittest.TestCase):
         self.assertEqual(ws.integrity(self.db),('ok',[]))
         self.assertFalse(any(r['referral_id']==rid for r in ws.referrals(self.db)))
 
+    def test_resume_clock_after_refresh_preserves_existing_workspace(self):
+        self.assertEqual(ws.resume_action_step(self.db),1)
+        rid,_=ws.create_training_referral(self.db,actor_id=1,action_index=1)
+        self.assertEqual(ws.resume_action_step(self.db),2)
+        ws.record_need(self.db,rid,actor_id=1,category_code='FOOD',
+                       notes='Synthetic food need',safety_flag=False,action_index=2)
+        self.assertEqual(ws.resume_action_step(self.db),3)
+        # A fresh Streamlit session can reopen the same token file and continue.
+        reopened=ws.sandbox_path(self.token)
+        self.assertEqual(reopened,self.db)
+        self.assertEqual(ws.resume_action_step(reopened),3)
+        self.assertTrue(any(r['referral_id']==rid for r in ws.referrals(reopened)))
+
     def test_referral_status_rejects_unauthorized_and_invalid(self):
         rid,code=ws.create_training_referral(self.db,actor_id=1,action_index=1)
         with self.assertRaises(WorkflowError):
@@ -50,6 +64,7 @@ class WorkflowSandboxTests(unittest.TestCase):
         with self.assertRaises(WorkflowError):
             ws.transition_referral(self.db,rid,actor_id=29,to_status='Under Review',reason='Admin attempt',action_index=2)
         ws.transition_referral(self.db,rid,actor_id=1,to_status='Under Review',reason='Review',action_index=2)
+        prepare_referral(self.db,rid,at_utc=ws.sandbox_time(2))
         ws.transition_referral(self.db,rid,actor_id=1,to_status='Ready for Assignment',reason='Ready',action_index=3)
         with closing(sqlite3.connect(self.db)) as con:
             self.assertEqual(con.execute('SELECT current_status FROM referrals WHERE referral_id=?',(rid,)).fetchone()[0],'Ready for Assignment')
@@ -58,6 +73,7 @@ class WorkflowSandboxTests(unittest.TestCase):
     def test_outreach_owner_only(self):
         rid,code=ws.create_training_referral(self.db,actor_id=1,action_index=1)
         ws.transition_referral(self.db,rid,actor_id=1,to_status='Under Review',reason='Review',action_index=2)
+        prepare_referral(self.db,rid,at_utc=ws.sandbox_time(2))
         ws.transition_referral(self.db,rid,actor_id=1,to_status='Ready for Assignment',reason='Ready',action_index=3)
         # Engine's manual assignment authorizes assignment but not capacity; use
         # here only to construct an already-assigned synthetic fixture.

@@ -168,6 +168,32 @@ class ReferralEngine:
             require(self._can_manage(con,referral_id,actor_id,roles,at, allow_unassigned_intake=from_status in ('Received','Under Review','Awaiting Information','Ready for Assignment')),
                     'Actor is outside referral scope')
             owner=self._owner(con, referral_id)
+            if new_status == 'Ready for Assignment':
+                active_needs = con.execute(
+                    "SELECT 1 FROM referral_needs WHERE referral_id=? AND is_active=1 LIMIT 1",
+                    (referral_id,)).fetchone()
+                require(active_needs is not None,
+                        'Document at least one referral need before Ready for Assignment')
+                latest_assessment = con.execute(
+                    """SELECT confirmed_priority FROM priority_assessments
+                       WHERE referral_id=? ORDER BY assessment_id DESC LIMIT 1""",
+                    (referral_id,)).fetchone()
+                require(latest_assessment is not None and
+                        latest_assessment['confirmed_priority'] is not None and
+                        latest_assessment['confirmed_priority'] == referral['current_priority'],
+                        'Confirm a current priority assessment before Ready for Assignment')
+                active_need_ids = {row[0] for row in con.execute(
+                    "SELECT need_id FROM referral_needs WHERE referral_id=? AND is_active=1",
+                    (referral_id,))}
+                confirmed_need_ids = {row[0] for row in con.execute(
+                    """SELECT pan.need_id FROM priority_assessment_needs pan
+                       JOIN priority_assessments pa ON pa.assessment_id=pan.assessment_id
+                       WHERE pa.referral_id=? AND pa.assessment_id=(
+                           SELECT MAX(assessment_id) FROM priority_assessments
+                           WHERE referral_id=?)""",
+                    (referral_id, referral_id))}
+                require(confirmed_need_ids == active_need_ids,
+                        'Referral needs changed; request and confirm a new priority assessment')
             if new_status=='Assigned':
                 require(owner is not None, 'An approved active assignment is required')
             if new_status=='Closed':

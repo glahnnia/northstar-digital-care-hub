@@ -14,6 +14,8 @@ import uuid
 
 from dashboard_data import DEFAULT_DB
 from workflow.referral_engine import ReferralEngine, WorkflowError
+from workflow.needs_engine import ReferralNeedsEngine
+from workflow.triage_engine import TriageEngine
 from workflow.assignment_engine import AssignmentEngine
 from workflow.sla_escalation_engine import EscalationEngine
 
@@ -69,6 +71,25 @@ def sandbox_time(action_index: int):
     return (SIM_START + timedelta(minutes=2 * action_index)).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
+
+def resume_action_step(db):
+    """Return the next synthetic clock step after a browser reconnect.
+
+    Use persisted audit events, not Streamlit session memory, as the clock
+    authority. Reserve one extra step after the latest event so repeated
+    actions never reuse or precede an existing event timestamp.
+    """
+    with closing(_ro(db)) as con:
+        latest=con.execute(
+            "SELECT MAX(occurred_at_utc) FROM audit_events WHERE occurred_at_utc>=?",
+            (SIM_START.strftime('%Y-%m-%dT%H:%M:%SZ'),)).fetchone()[0]
+    if latest is None:
+        return 1
+    recorded=datetime.strptime(latest,'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
+    elapsed=(recorded-SIM_START).total_seconds()
+    return max(1,int(elapsed // 120)+1)
+
+
 def rows(db, sql, params=()):
     with closing(_ro(db)) as con:
         return [dict(r) for r in con.execute(sql, params).fetchall()]
@@ -107,6 +128,48 @@ def create_training_referral(db, *, actor_id=1, action_index=0):
         actor_id=actor_id,referral_code=code,client_id=1,department_id=1,location_id=1,
         received_at_utc=stamp,reason='Explicitly created synthetic UI test case')
     return rid, code
+
+
+
+def need_categories(db):
+    return rows(db, 'SELECT category_code,category_name FROM service_categories ORDER BY category_name')
+
+
+def documented_needs(db, referral_id):
+    return rows(db, """SELECT n.need_id,c.category_name,n.urgency_notes,n.safety_flag,
+                              n.deadline_at_utc
+                       FROM referral_needs n
+                       JOIN service_categories c ON c.category_code=n.category_code
+                       WHERE n.referral_id=? AND n.is_active=1 ORDER BY n.need_id""",
+                (referral_id,))
+
+
+def record_need(db, referral_id, *, actor_id, category_code, notes, safety_flag, action_index):
+    return ReferralNeedsEngine(db).add_need(
+        referral_id, actor_id=actor_id, category_code=category_code,
+        notes=notes, safety_flag=safety_flag, at_utc=sandbox_time(action_index))
+
+
+def request_priority(db, referral_id, *, actor_id, information_only, action_index):
+    return TriageEngine(db).recommend(referral_id, actor_id=actor_id,
+                                      information_only=information_only,
+                                      at_utc=sandbox_time(action_index))
+
+
+def latest_priority_assessment(db, referral_id):
+    results=rows(db, """SELECT assessment_id, recommended_priority, confirmed_priority,
+                               needs_review, explanation
+                        FROM priority_assessments
+                        WHERE referral_id=? ORDER BY assessment_id DESC LIMIT 1""",
+                 (referral_id,))
+    return results[0] if results else None
+
+
+def confirm_priority(db, assessment_id, *, actor_id, confirmed_priority,
+                     override_reason, action_index):
+    return TriageEngine(db).confirm(
+        assessment_id, actor_id=actor_id, confirmed_priority=confirmed_priority,
+        override_reason=override_reason, at_utc=sandbox_time(action_index))
 
 
 def transition_referral(db, rid, *, actor_id, to_status, reason, action_index,

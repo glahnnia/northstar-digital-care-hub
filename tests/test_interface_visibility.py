@@ -29,6 +29,12 @@ class InterfaceContrastTests(unittest.TestCase):
         self.assertIn("Local synthetic <strong>workflow demonstration</strong>", source)
         self.assertNotIn("Local synthetic **workflow demonstration**", source)
 
+    def test_sandbox_token_survives_browser_refresh(self):
+        source = (ROOT / "workflow_sandbox_page.py").read_text(encoding="utf-8")
+        self.assertIn("st.query_params.get('northstar_sandbox')", source)
+        self.assertIn("st.query_params['northstar_sandbox'] = token", source)
+        self.assertIn("resume_action_step(db)", source)
+
     def test_sidebar_no_outdated_phase_label(self):
         source = (ROOT / "app.py").read_text(encoding="utf-8")
         self.assertNotIn("st.sidebar.caption('Phase 4.5", source)

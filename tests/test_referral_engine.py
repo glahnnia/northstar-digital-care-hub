@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from workflow.referral_engine import ReferralEngine,WorkflowError
+from tests.referral_fixtures import prepare_referral
 
 ROOT=Path(__file__).resolve().parents[1]
 SRC=ROOT/'database/northstar_care_hub.sqlite'
@@ -24,6 +25,7 @@ class TestWorkflow(unittest.TestCase):
         with closing(sqlite3.connect(self.db)) as c, c: return c.execute(sql,args).fetchone()[0]
     def move_to_ready(self):
         self.e.change_status(self.rid,actor_id=1,new_status='Under Review',reason='Review',at_utc='2026-11-29T12:01:00Z')
+        prepare_referral(self.db,self.rid,at_utc='2026-11-29T12:01:00Z')
         self.e.change_status(self.rid,actor_id=1,new_status='Ready for Assignment',reason='Ready',at_utc='2026-11-29T12:02:00Z')
     def assign(self):
         self.move_to_ready()
