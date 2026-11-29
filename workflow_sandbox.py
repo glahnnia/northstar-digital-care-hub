@@ -117,10 +117,10 @@ def transition_referral(db, rid, *, actor_id, to_status, reason, action_index,
         closure_reason=closure_reason)
 
 
-def outreach(db, rid, *, actor_id, channel, result, successful_contact, notes, action_index):
+def outreach(db, rid, *, actor_id, channel, result, successful_contact, notes, action_index, review_reason=None):
     return ReferralEngine(db).record_outreach(
         rid,actor_id=actor_id,channel=channel,result=result,
-        successful_contact=successful_contact,notes=notes,at_utc=sandbox_time(action_index))
+        successful_contact=successful_contact,notes=notes,review_reason=review_reason,at_utc=sandbox_time(action_index))
 
 
 def change_escalation(db, eid, *, actor_id, to_status, action, action_index, disposition=None):
