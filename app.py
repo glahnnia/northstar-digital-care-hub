@@ -1,4 +1,4 @@
-"""Northstar Digital Care Hub | Phase 4.5 Streamlit prototype.
+"""Northstar Digital Care Hub | Streamlit prototype.
 
 Historical dashboards remain read-only; a separate synthetic workflow sandbox is available. This is not
 an authenticated medical system or an emergency response service.
@@ -54,7 +54,7 @@ page=st.sidebar.radio('Workspace', ['Operations Overview','Referral Queue','Refe
 st.sidebar.divider()
 st.sidebar.caption('SYNTHETIC DATA • LOCAL WORKFLOW SANDBOX')
 st.sidebar.caption('Scenario snapshot: November 15, 2026')
-st.sidebar.caption('Phase 4.5 | Emerald Edition')
+st.sidebar.caption('Emerald Edition | Synthetic Demonstration')
 
 st.markdown('<div class="ns-kicker">Northstar Health System / Community-Based Care</div>',unsafe_allow_html=True)
 st.title(page)
@@ -268,7 +268,7 @@ elif page=='Workflow Sandbox':
 else:
     st.markdown('''### Implementation status
 
-**Phase 4.5 (isolated workflow sandbox):** Operations Overview, Referral Queue, Referral Detail, Team Capacity, Assignment Preview, Escalation Management, and introductory Workflow Analytics.
+**Isolated workflow sandbox:** Operations Overview, Referral Queue, Referral Detail, Team Capacity, Assignment Preview, Escalation Management, and introductory Workflow Analytics.
 
 **Implemented:** Local demonstration workflow actions on isolated database copies. **Next:** end-to-end integration, permission/security evaluation, and testing.
 

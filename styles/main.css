@@ -72,3 +72,56 @@ div[data-testid="stDataFrame"] { border:1px solid #DCE8DB; border-radius:8px; }
     background:#E3EEE5 !important;
     border-left:4px solid #B58B35 !important;
 }
+
+
+/* Interface accessibility: explicit, stable contrast for Streamlit widgets.
+   The app deliberately uses a light surface even if the browser's stored theme was dark. */
+.stApp [data-testid="stWidgetLabel"],
+.stApp [data-testid="stWidgetLabel"] *,
+.stApp [data-testid="stCaptionContainer"],
+.stApp [data-testid="stCaptionContainer"] *,
+.stApp [data-testid="stMarkdownContainer"] label,
+.stApp [data-testid="stMarkdownContainer"] label *,
+.stApp [data-testid="stTabs"] [role="tab"],
+.stApp [data-testid="stTabs"] [role="tab"] * {
+    color: #294735 !important;
+    -webkit-text-fill-color: #294735 !important;
+    opacity: 1 !important;
+}
+.stApp [data-testid="stTabs"] [role="tab"][aria-selected="true"],
+.stApp [data-testid="stTabs"] [role="tab"][aria-selected="true"] * {
+    color: #A33C35 !important;
+    -webkit-text-fill-color: #A33C35 !important;
+}
+.stApp [data-testid="stTabs"] [role="tab"] {
+    border-bottom-color: #C8D8CB;
+}
+.stApp [data-testid="stTabs"] [role="tab"]:focus-visible,
+.stApp button:focus-visible {
+    outline: 2px solid #A33C35 !important;
+    outline-offset: 2px;
+}
+/* Make widget buttons readable on both their dark secondary and coral primary surfaces. */
+.stApp [data-testid="stBaseButton-secondary"],
+.stApp [data-testid="stBaseButton-secondary"] *,
+.stApp [data-testid="stBaseButton-tertiary"],
+.stApp [data-testid="stBaseButton-tertiary"] * {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+    opacity: 1 !important;
+}
+.stApp [data-testid="stBaseButton-secondary"],
+.stApp [data-testid="stBaseButton-tertiary"] {
+    background: #173D2B !important;
+    border-color: #173D2B !important;
+}
+.stApp [data-testid="stBaseButton-primary"],
+.stApp [data-testid="stBaseButton-primary"] * {
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+    opacity: 1 !important;
+}
+.stApp [data-testid="stBaseButton-primary"] {
+    background: #B44337 !important;
+    border-color: #B44337 !important;
+}

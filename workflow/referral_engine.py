@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from contextlib import contextmanager
+from outreach_validation import classify_contact_notes
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -253,7 +254,7 @@ class ReferralEngine:
             return coordinator_id
 
     def record_outreach(self, referral_id, *, actor_id, channel, result,
-                        qualifying=True, successful_contact=False, notes='', at_utc=None):
+                        qualifying=True, successful_contact=False, notes='', at_utc=None, review_reason=None):
         at=utc_text(at_utc)
         with self.transaction() as con:
             roles=self._actor(con,actor_id,at)
@@ -279,11 +280,17 @@ class ReferralEngine:
                     'Unsuccessful result cannot be recorded as successful client contact')
             require(not successful_contact or result in ('Reached', 'Declined', 'Other'),
                     'Contact result inconsistent with successful conversation')
+            validation = classify_contact_notes(result, notes)
+            require(validation != 'block',
+                    'Outreach notes explicitly contradict the selected contact result')
+            require(validation != 'review' or bool(review_reason and str(review_reason).strip()),
+                    'Mixed-contact notes require a documented review reason')
             con.execute('''INSERT INTO outreach_attempts
               (referral_id,staff_id,attempted_at_utc,channel,result,is_qualifying,successful_contact,notes)
               VALUES(?,?,?,?,?,?,?,?)''',(referral_id,actor_id,at,channel,result,int(qualifying),int(successful_contact),notes))
             oid=con.execute('SELECT last_insert_rowid()').fetchone()[0]
             self._event(con,'OUTREACH_RECORDED','outreach_attempts',oid,actor_id,None,
                         {'referral_id':referral_id,'result':result,'qualifying':qualifying,'successful_contact':successful_contact},
-                        notes or 'Outreach recorded',at)
+                        ('Mixed-contact review: ' + str(review_reason).strip() + ' | ' + (notes or 'Outreach recorded'))
+                        if validation == 'review' else (notes or 'Outreach recorded'), at)
             return oid

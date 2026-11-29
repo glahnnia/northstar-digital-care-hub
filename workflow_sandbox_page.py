@@ -1,6 +1,6 @@
 """Streamlit UI for optional, isolated, synthetic workflow exercises."""
 import streamlit as st
-from outreach_validation import _options, note_conflict
+from outreach_validation import _options, note_conflict, classify_contact_notes
 from dashboard_data import DEFAULT_DB, referral_detail
 from workflow.referral_engine import WorkflowError
 from workflow_sandbox import (
@@ -29,7 +29,7 @@ def _run(action):
 
 
 def render_sandbox():
-    st.markdown('''<div class="ns-notice">Local synthetic **workflow demonstration**. The staff selection below
+    st.markdown('''<div class="ns-notice">Local synthetic <strong>workflow demonstration</strong>. The staff selection below
     simulates role checks; it is <b>not authentication</b>. Changes are written only to a separately copied
     demonstration database, never to the bundled historical source.</div>''',unsafe_allow_html=True)
     if 'sandbox_token' not in st.session_state:
@@ -85,7 +85,7 @@ def render_sandbox():
             reason=st.text_input('Reason for status change',value='Demonstration workflow action',key='sandbox_status_reason')
             outcome=None;closure_reason=None
             if next_status=='Closed':
-                outcome=st.selectbox('Closure outcome',['NEED_MET','PARTIAL','NEED_UNMET','DECLINED','UNREACHABLE','DUPLICATE','OUT_OF_SCOPE','ADMIN_OTHER'])
+                outcome=st.selectbox('Closure outcome',['NEED_MET','PARTIALLY_MET','NEED_UNMET','DECLINED','UNREACHABLE','DUPLICATE','OUT_OF_SCOPE','ADMIN_OTHER'])
                 closure_reason=st.text_input('Documented closure explanation',value='Synthetic test closure',key='sandbox_closure_reason')
             if st.button('Submit status change',type='primary',key='status_submit'):
                 _run(lambda: f"Referral {chosen['referral_code']} moved to {transition_referral(db,chosen['referral_id'],actor_id=actor,to_status=next_status,reason=reason,action_index=st.session_state['sandbox_step'],closure_outcome=outcome,closure_reason=closure_reason)}.")
@@ -115,20 +115,28 @@ def render_sandbox():
                                       value=False, key='outreach_success_optional',
                                       help='For Declined or Other, confirm whether an actual conversation occurred.')
             notes=st.text_input('Contact notes',value='Synthetic outreach exercise',key='outreach_note')
+            validation = classify_contact_notes(result, notes)
             flagged = note_conflict(result, notes)
             if flagged:
                 st.warning('The notes appear inconsistent with the selected contact result. Correct the notes or contact result before recording; acknowledgment cannot override this warning.')
+            if validation == 'review':
+                st.warning('The notes describe both unsuccessful and successful contact. Confirm the final outcome and document why the selected result is accurate.')
+                review_reason=st.text_input('Reason for accepting mixed-contact notes',key='outreach_review_reason')
+            else:
+                review_reason=None
             reviewed=st.checkbox('I reviewed the notes and confirm they describe the selected contact result.',
                                  value=False,key='outreach_notes_reviewed')
             if st.button('Record outreach attempt',type='primary',key='outreach_submit'):
                 if flagged:
                     st.error('Conflicting notes cannot be saved. Correct the narrative or select the accurate attempt result first.')
+                elif validation == 'review' and not (review_reason or '').strip():
+                    st.error('Document a review reason before saving mixed-contact notes.')
                 elif not reviewed:
                     st.error('Review and confirm the outreach notes before submitting.')
                 elif not notes.strip():
                     st.error('Enter contact notes before submitting.')
                 else:
-                    _run(lambda: f"Outreach saved as event #{outreach(db,rec['referral_id'],actor_id=actor,channel=channel,result=result,successful_contact=success,notes=notes.strip(),action_index=st.session_state['sandbox_step'])}.")
+                    _run(lambda: f"Outreach saved as event #{outreach(db,rec['referral_id'],actor_id=actor,channel=channel,result=result,successful_contact=success,notes=notes.strip(),review_reason=review_reason,action_index=st.session_state['sandbox_step'])}.")
     with tabs[2]:
         st.subheader('Recommendation and supervisor approval')
         st.caption('The baseline dataset is over capacity. Any multiplier applies only to this workspace, not the original dataset. It is a fictional scenario, not a staffing recommendation.')
