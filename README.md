@@ -59,13 +59,13 @@ These are **actual screenshots of the Streamlit application**, using fictional r
 
 ![Northstar escalation overview with historical oversight metrics](docs/screenshots/escalation_management_1.png)
 
-*Historical escalation oversight shows case activity and monitoring indicators from the November 15, 2026 synthetic snapshot, not live November 28 conditions.*
+*Historical escalation oversight identifies open escalations tied to closed referrals, with a lifecycle filter and record-level review warnings. The November 15, 2026 snapshot is synthetic and not a live alerting feed.*
 
 ### Workflow Sandbox
 
 ![Northstar interactive Workflow Sandbox screenshot](docs/screenshots/workflow_sandbox_2.png)
 
-*The isolated sandbox lets users simulate selected staff actions and inspect their results without modifying historical reporting records.*
+*The isolated sandbox supports intake referrals, need documentation, rule-based priority recommendations with human confirmation, status changes, outreach, supervisor-approved assignment, and audit inspection without modifying historical reporting records.*
 
 ## 3. Synthetic Dataset and Scope
 
@@ -90,8 +90,8 @@ The historical dataset is a **November 15, 2026 snapshot**. These figures descri
 | **Team Capacity** | Staff workload, modeled utilization, and team context |
 | **Assignment Preview** | Eligibility screening, ranked candidates, reasons and exclusions |
 | **Workflow Analytics** | Descriptive care-need and referral-source comparisons |
-| **Escalation Management** | Historical escalation queue, status, reviewer and event oversight |
-| **Workflow Sandbox** | Simulated referral changes, outreach, assignment, escalation and audit inspection |
+| **Escalation Management** | Historical escalation queue, reviewer and event oversight, and explicit cross-lifecycle exception filtering |
+| **Workflow Sandbox** | Fictional intake, documented needs, priority confirmation, status transitions, outreach, assignment approvals, escalations and audit inspection |
 | **System Documentation** | Context, boundaries, rules and technical explanations |
 
 ## 5. Workflow Engines and Decision Controls
@@ -104,7 +104,7 @@ The **Python workflow engines** distinguish Northstar from a read-only analytics
 
 The referral engine controls transitions rather than allowing arbitrary edits. It validates referral state, actor roles and team scope, relevant prerequisites, and reasons for sensitive actions.
 
-Key behaviors include referral status transition checks; staff ownership and supervisor-scope validation; explicit supervisor-approved assignment; referral history recording; and transactional changes to the sandbox database.
+Key behaviors include referral status transition checks; staff ownership and supervisor-scope validation; explicit supervisor-approved assignment; referral history recording; and transactional changes to the sandbox database. A referral cannot move to **Ready for Assignment** unless it has an active documented need and a current confirmed priority assessment covering the active needs.
 
 The selected fictional actor ID is a **simulation of role checks**, not a verified identity or production login.
 
@@ -112,7 +112,7 @@ The selected fictional actor ID is a **simulation of role checks**, not a verifi
 
 **Source:** [workflow/triage_engine.py](workflow/triage_engine.py) and [workflow/triage_rules.py](workflow/triage_rules.py)
 
-The triage engine applies **illustrative, deterministic priority rules** to structured referral data. It includes human confirmation and documented override behavior rather than autonomous clinical prioritization.
+The triage engine applies **illustrative, deterministic priority rules** to structured referral data. In the sandbox, fictional staff can document needs, generate a recommendation, and explicitly confirm a priority. If active needs change after confirmation, the readiness check requires a new assessment. The engine includes documented override behavior rather than autonomous clinical prioritization.
 
 The synthetic workflow uses **Critical, High, Standard, and Routine** classifications. These are **prototype business-rule categories**, not validated medical triage criteria.
 
@@ -146,13 +146,15 @@ Escalation workflows also demonstrate:
 
 A reviewer name in a record alone does **not** establish authorization. The reviewer must have appropriate supervisory or administrative scope. Historical escalation dashboards are read-only and do not send alerts.
 
+**Cross-lifecycle exception review:** The historical snapshot includes **141 non-closed escalations associated with closed referrals**. These two statuses have independent lifecycles; the Escalation Management page surfaces the mismatch through a metric, **Referral lifecycle** filter, **Lifecycle review** column and record-level warning. It does not automatically close or reopen any records.
+
 ### 5.5 Outreach Documentation Validation
 
 **Source:** [outreach_validation.py](outreach_validation.py)
 
 The sandbox checks structured outreach attempt outcomes against specified narrative phrases. An example is **No Answer** paired with *“Client answered the phone, successful contact completed.”*
 
-The application recognizes selected contradictions, presents warnings, and **blocks saving a known conflicting entry**, even when a review acknowledgment has been selected. Consistent notes can be recorded through the normal workflow.
+The application recognizes selected contradictions, presents warnings, and **blocks saving a known conflicting entry**, even when a review acknowledgment has been selected. Mixed notes describing an initially unsuccessful attempt followed by successful contact require a documented review reason. Consistent notes can be recorded through the normal workflow.
 
 This is **pattern-based text screening**, not comprehensive natural-language understanding or a substitute for human documentation review.
 
@@ -160,7 +162,7 @@ This is **pattern-based text screening**, not comprehensive natural-language und
 
 **Source:** [workflow_sandbox.py](workflow_sandbox.py) and [workflow_sandbox_page.py](workflow_sandbox_page.py)
 
-The application creates a **local editable copy** of the bundled SQLite snapshot for workflow simulations. Historical reporting remains tied to the source dataset. The sandbox supports simulated actions, history review, and reset.
+The application creates a **local editable copy** of the bundled SQLite snapshot for workflow simulations. Historical reporting remains tied to the source dataset. The sandbox supports simulated actions, history review, and reset. For a running local Streamlit instance, a browser URL workspace locator enables refresh to reopen the same sandbox and reconstruct the synthetic action clock; this locator is **not authentication or an access-control mechanism**.
 
 Workflow events and histories make changes inspectable for testing. This is **not** a production-grade immutable audit service, secure identity system, or HIPAA-compliant platform.
 
@@ -199,20 +201,18 @@ See [System Architecture](docs/ARCHITECTURE.md) for the full explanation.
 
 ## 8. Testing and Acceptance
 
-Development included automated regression testing and manual Windows walkthroughs involving referral transitions, outreach validation, assignment recommendations, reviewer authorization, escalation transitions, and sandbox isolation.
+Development included automated regression testing and manual Windows Streamlit walkthroughs of referral creation, documented needs, priority confirmation, assignment-readiness checks, outreach validation, browser-refresh restoration, capacity scenarios, supervisor-approved assignment, and cross-lifecycle escalation review.
 
-**Verified local Windows test output** (Python 3.12 and pytest 9.2.0):
+**Latest verified GitHub Actions run** (Python 3.12, Windows and Linux):
 
-| Check | Reported result |
-|---|---|
-| pytest tests | **109 passed** |
-| Additional subtests | **20 passed** |
-| SQLite ResourceWarnings | **0 reported** |
-| Other warnings | **3 pandas UserWarnings** |
-| Bundled SQLite integrity | **Passed** |
-| Foreign-key violations | **None reported** |
+| Check | Windows | Linux |
+|---|---|---|
+| pytest tests | **136 passed** | **136 passed** |
+| Additional subtests | **29 passed** | **29 passed** |
+| Other warnings | **3 pandas warnings** | **3 pandas warnings** |
+| Synthetic database validation | **Passed** | **Passed** |
 
-The three pandas notices resulted from wrapped/mock database connections in testing. The suite was **not entirely warning-free**. These tests verify specified prototype behaviors, not production clinical safety, security, or regulatory compliance.
+[View the successful cross-platform GitHub Actions run](https://github.com/glahnnia/northstar-digital-care-hub/actions/runs/46236294365). The suite is **not entirely warning-free**. Automated and browser acceptance checks demonstrate specified prototype workflows; they do not establish production security, clinical safety, or regulatory compliance.
 
 ### Reproduce the tests
 
@@ -250,11 +250,12 @@ The included [START_NORTHSTAR.cmd](START_NORTHSTAR.cmd) was configured for the o
 
 ### Try a sandbox workflow
 
-1. Open **Workflow Sandbox**, then create a local sandbox copy.
-2. Select a fictional staff identity.
-3. Perform a supported simulated action.
-4. Review validation results, audit history, or escalation details.
-5. Reset the sandbox to discard test modifications.
+1. Open **Workflow Sandbox** and create a local sandbox copy if prompted.
+2. Select a fictional staff identity and choose **Referral actions**.
+3. Create a fictional intake referral, document at least one need, generate a priority recommendation, and confirm it.
+4. Move the referral through **Under Review** to **Ready for Assignment**.
+5. Open **Assignment review**, select the referral and authorized simulated supervisor, and request ranked candidates. When no staff qualify under baseline capacity, the sandbox can demonstrate an explicitly fictional capacity scenario.
+6. Inspect the recorded action and audit history; **Reset sandbox** discards local test modifications.
 
 Never enter real patient data. Fictional staff selection does not authenticate a person.
 
@@ -270,12 +271,13 @@ northstar-digital-care-hub/
 ├── outreach_validation.py
 ├── workflow_sandbox.py
 ├── workflow_sandbox_page.py
-├── workflow/                 # Business-rule engines
+├── workflow/                 # Referral, needs, triage, assignment and escalation engines
 ├── database/                 # Schema and synthetic SQLite dataset
 ├── scripts/                  # Synthetic data generator
 ├── data/                     # Data generation summaries
 ├── styles/                   # UI CSS
 ├── tests/                    # Automated tests and validators
+├── .github/workflows/        # Windows and Linux continuous integration
 ├── docs/
 │   ├── ARCHITECTURE.md
 │   ├── TESTING.md
