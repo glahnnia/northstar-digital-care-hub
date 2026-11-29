@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 import workflow_sandbox as ws
 from workflow.referral_engine import ReferralEngine, WorkflowError
+from tests.referral_fixtures import prepare_referral
 from outreach_validation import _options, note_conflict
 
 class Phase52Tests(unittest.TestCase):
@@ -17,6 +18,7 @@ class Phase52Tests(unittest.TestCase):
         self.db=ws.create_workspace(ws.new_token())
         self.rid,_=ws.create_training_referral(self.db,actor_id=1,action_index=1)
         ws.transition_referral(self.db,self.rid,actor_id=1,to_status='Under Review',reason='Review',action_index=2)
+        prepare_referral(self.db,self.rid,at_utc=ws.sandbox_time(2))
         ws.transition_referral(self.db,self.rid,actor_id=1,to_status='Ready for Assignment',reason='Ready',action_index=3)
         ReferralEngine(self.db).assign(self.rid,actor_id=25,coordinator_id=2,reason='Test assignment',at_utc=ws.sandbox_time(4))
     def tearDown(self):
