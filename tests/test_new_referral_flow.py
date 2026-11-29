@@ -60,6 +60,21 @@ class NewReferralFlowTests(unittest.TestCase):
                          'Ready for Assignment')
         self.assertEqual(ws.integrity(self.db),('ok',[]))
 
+    def test_new_need_invalidates_previous_priority_confirmation(self):
+        ws.record_need(self.db,self.rid,actor_id=1,category_code='FOOD',
+                       notes='First need',safety_flag=False,action_index=2)
+        assessment,_=ws.request_priority(self.db,self.rid,actor_id=1,
+                                         information_only=False,action_index=3)
+        ws.confirm_priority(self.db,assessment,actor_id=1,
+                            confirmed_priority='Standard',override_reason=None,action_index=4)
+        ws.record_need(self.db,self.rid,actor_id=1,category_code='TRANSPORT',
+                       notes='Additional need',safety_flag=False,action_index=5)
+        ws.transition_referral(self.db,self.rid,actor_id=1,to_status='Under Review',
+                               reason='Review',action_index=6)
+        with self.assertRaisesRegex(WorkflowError,'Referral needs changed'):
+            ws.transition_referral(self.db,self.rid,actor_id=1,to_status='Ready for Assignment',
+                                   reason='Stale priority',action_index=7)
+
     def test_need_rejects_unrelated_actor(self):
         with self.assertRaises(WorkflowError):
             ws.record_need(self.db,self.rid,actor_id=8,category_code='FOOD',
