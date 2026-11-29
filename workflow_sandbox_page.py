@@ -29,7 +29,7 @@ def _run(action):
 
 
 def render_sandbox():
-    st.markdown('''<div class="ns-notice">Local synthetic **workflow demonstration**. The staff selection below
+    st.markdown('''<div class="ns-notice">Local synthetic <strong>workflow demonstration</strong>. The staff selection below
     simulates role checks; it is <b>not authentication</b>. Changes are written only to a separately copied
     demonstration database, never to the bundled historical source.</div>''',unsafe_allow_html=True)
     if 'sandbox_token' not in st.session_state:
