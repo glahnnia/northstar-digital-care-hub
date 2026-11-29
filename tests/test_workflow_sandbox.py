@@ -60,6 +60,7 @@ class WorkflowSandboxTests(unittest.TestCase):
     def test_outreach_owner_only(self):
         rid,code=ws.create_training_referral(self.db,actor_id=1,action_index=1)
         ws.transition_referral(self.db,rid,actor_id=1,to_status='Under Review',reason='Review',action_index=2)
+        prepare_referral(self.db,rid,at_utc=ws.sandbox_time(2))
         ws.transition_referral(self.db,rid,actor_id=1,to_status='Ready for Assignment',reason='Ready',action_index=3)
         # Engine's manual assignment authorizes assignment but not capacity; use
         # here only to construct an already-assigned synthetic fixture.
