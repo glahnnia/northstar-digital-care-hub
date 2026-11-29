@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import workflow_sandbox as ws
 from workflow.referral_engine import WorkflowError
+from tests.referral_fixtures import prepare_referral
 from assignment_preview import preview_choices
 
 SOURCE = ws.DEFAULT_DB
@@ -50,6 +51,7 @@ class WorkflowSandboxTests(unittest.TestCase):
         with self.assertRaises(WorkflowError):
             ws.transition_referral(self.db,rid,actor_id=29,to_status='Under Review',reason='Admin attempt',action_index=2)
         ws.transition_referral(self.db,rid,actor_id=1,to_status='Under Review',reason='Review',action_index=2)
+        prepare_referral(self.db,rid,at_utc=ws.sandbox_time(2))
         ws.transition_referral(self.db,rid,actor_id=1,to_status='Ready for Assignment',reason='Ready',action_index=3)
         with closing(sqlite3.connect(self.db)) as con:
             self.assertEqual(con.execute('SELECT current_status FROM referrals WHERE referral_id=?',(rid,)).fetchone()[0],'Ready for Assignment')
