@@ -72,3 +72,25 @@ div[data-testid="stDataFrame"] { border:1px solid #DCE8DB; border-radius:8px; }
     background:#E3EEE5 !important;
     border-left:4px solid #B58B35 !important;
 }
+
+/* Form labels and inactive tabs remain readable regardless of saved browser theme. */
+.stApp [data-testid="stWidgetLabel"] *,
+.stApp [data-testid="stWidgetLabel"] p,
+.stApp [data-testid="stCaptionContainer"] *,
+.stApp [data-testid="stCaptionContainer"] p,
+.stApp [data-testid="stTabs"] [role="tab"],
+.stApp [data-testid="stTabs"] [role="tab"] * {
+    color:#294735 !important;
+    -webkit-text-fill-color:#294735 !important;
+    opacity:1 !important;
+}
+.stApp [data-testid="stTabs"] [role="tab"][aria-selected="true"],
+.stApp [data-testid="stTabs"] [role="tab"][aria-selected="true"] * {
+    color:#A33C35 !important;
+    -webkit-text-fill-color:#A33C35 !important;
+}
+.stApp [data-testid="stTabs"] [role="tab"]:hover,
+.stApp [data-testid="stTabs"] [role="tab"]:hover * {
+    color:#173D2B !important;
+    -webkit-text-fill-color:#173D2B !important;
+}
