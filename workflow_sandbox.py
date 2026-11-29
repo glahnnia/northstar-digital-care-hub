@@ -71,6 +71,25 @@ def sandbox_time(action_index: int):
     return (SIM_START + timedelta(minutes=2 * action_index)).strftime('%Y-%m-%dT%H:%M:%SZ')
 
 
+
+def resume_action_step(db):
+    """Return the next synthetic clock step after a browser reconnect.
+
+    Use persisted audit events, not Streamlit session memory, as the clock
+    authority. Reserve one extra step after the latest event so repeated
+    actions never reuse or precede an existing event timestamp.
+    """
+    with closing(_ro(db)) as con:
+        latest=con.execute(
+            "SELECT MAX(occurred_at_utc) FROM audit_events WHERE occurred_at_utc>=?",
+            (SIM_START.strftime('%Y-%m-%dT%H:%M:%SZ'),)).fetchone()[0]
+    if latest is None:
+        return 1
+    recorded=datetime.strptime(latest,'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
+    elapsed=(recorded-SIM_START).total_seconds()
+    return max(1,int(elapsed // 120)+1)
+
+
 def rows(db, sql, params=()):
     with closing(_ro(db)) as con:
         return [dict(r) for r in con.execute(sql, params).fetchall()]
