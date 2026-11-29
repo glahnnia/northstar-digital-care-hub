@@ -2,7 +2,7 @@
 import sqlite3
 from pathlib import Path
 import pytest
-from escalation_dashboard import escalation_queue, escalation_summary, escalation_detail, ESCALATION_LABELS
+from escalation_dashboard import escalation_queue, escalation_summary, escalation_detail, ESCALATION_LABELS, REFERRAL_LIFECYCLE_FILTERS, lifecycle_review_label
 from dashboard_data import DEFAULT_DB
 
 
@@ -45,6 +45,60 @@ def test_detail_events_and_nonexistent():
     assert record['referral_code']==q.iloc[0]['referral']
     assert {'event_time_utc','actor','action_taken'}<=set(events.columns)
     assert escalation_detail(-456789) is None
+
+
+
+def test_cross_lifecycle_review_filter_matches_summary():
+    summary=escalation_summary()
+    exceptions=escalation_queue(referral_lifecycle='Open escalation / closed referral')
+    assert len(exceptions)==summary['open_escalation_closed_referral']
+    assert len(exceptions)>0
+    assert set(exceptions['referral_status'])=={'Closed'}
+    assert all(status!='Closed' for status in exceptions['status'])
+    assert set(exceptions['lifecycle_review'])=={
+        'Review exception: open escalation on closed referral'
+    }
+
+
+def test_cross_lifecycle_review_filters_cover_all_records():
+    total=0
+    for choice in REFERRAL_LIFECYCLE_FILTERS[1:]:
+        queue=escalation_queue(referral_lifecycle=choice)
+        total+=len(queue)
+        if choice.endswith('closed referral'):
+            assert set(queue['referral_status']) <= {'Closed'}
+        else:
+            assert 'Closed' not in set(queue['referral_status'])
+    assert total==escalation_summary()['total']
+
+
+def test_cross_lifecycle_filters_combine_with_status_severity_and_search():
+    queue=escalation_queue(referral_lifecycle='Open escalation / closed referral', severity='High')
+    assert all(s!='Closed' for s in queue['status'])
+    assert set(queue['severity']) <= {'High'}
+    if not queue.empty:
+        ref=queue.iloc[0]['referral']
+        filtered=escalation_queue(referral_lifecycle='Open escalation / closed referral',
+                                  severity='High',search=ref)
+        assert ref in set(filtered['referral'])
+
+
+def test_cross_lifecycle_rejects_invalid_filter():
+    with pytest.raises(ValueError):
+        escalation_queue(referral_lifecycle="Open' OR 1=1 --")
+
+
+def test_lifecycle_label_has_no_automatic_disposition():
+    assert lifecycle_review_label('Under Review','Closed').startswith('Review exception')
+    assert lifecycle_review_label('Closed','Closed')=='Both records closed'
+    assert lifecycle_review_label('Open','Assigned')=='Open escalation on active referral'
+
+
+def test_cross_lifecycle_empty_results_have_required_columns():
+    queue=escalation_queue(referral_lifecycle='Open escalation / closed referral',
+                           search='NO-SUCH-REFERRAL-00000')
+    assert queue.empty
+    assert 'lifecycle_review' in queue.columns
 
 
 def test_source_database_unmodified(tmp_path):

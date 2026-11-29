@@ -18,6 +18,27 @@ ESCALATION_LABELS = {
 }
 STATUS_VALUES = ('Open', 'Under Review', 'Action Taken', 'Closed')
 SEVERITY_VALUES = ('Critical', 'High', 'Standard', 'Routine')
+REFERRAL_LIFECYCLE_FILTERS = (
+    'All',
+    'Open escalation / closed referral',
+    'Open escalation / active referral',
+    'Closed escalation / active referral',
+    'Closed escalation / closed referral',
+)
+
+
+def lifecycle_review_label(escalation_status, referral_status):
+    """Classify the two independent lifecycles without changing either record."""
+    is_esc_open = escalation_status != 'Closed'
+    is_ref_closed = referral_status == 'Closed'
+    if is_esc_open and is_ref_closed:
+        return 'Review exception: open escalation on closed referral'
+    if is_esc_open:
+        return 'Open escalation on active referral'
+    if is_ref_closed:
+        return 'Both records closed'
+    return 'Closed escalation on active referral'
+
 
 
 def _connect(db_path):
@@ -28,15 +49,25 @@ def _connect(db_path):
     return con
 
 
-def escalation_queue(db_path=DEFAULT_DB, status='All', severity='All', category='All', search='', limit=1500):
+def escalation_queue(db_path=DEFAULT_DB, status='All', severity='All', category='All', search='', limit=1500, referral_lifecycle='All'):
     if status != 'All' and status not in STATUS_VALUES: raise ValueError('Invalid escalation status')
     if severity != 'All' and severity not in SEVERITY_VALUES: raise ValueError('Invalid severity')
     if category != 'All' and category not in ESCALATION_LABELS: raise ValueError('Invalid escalation category')
+    if referral_lifecycle not in REFERRAL_LIFECYCLE_FILTERS: raise ValueError('Invalid referral lifecycle filter')
     if not isinstance(limit, int) or not 1 <= limit <= 5000: raise ValueError('Invalid limit')
     filters=[]; params=[]
     if status!='All': filters.append('e.current_status=?');params.append(status)
     if severity!='All': filters.append('e.severity=?');params.append(severity)
     if category!='All': filters.append('e.escalation_code=?');params.append(category)
+    if referral_lifecycle!='All':
+        if referral_lifecycle.startswith('Open escalation'):
+            filters.append("e.current_status!='Closed'")
+        else:
+            filters.append("e.current_status='Closed'")
+        if referral_lifecycle.endswith('closed referral'):
+            filters.append("r.current_status='Closed'")
+        else:
+            filters.append("r.current_status!='Closed'")
     if search and search.strip():
         filters.append('(r.referral_code LIKE ? OR reviewer.staff_code LIKE ? OR e.reason LIKE ? OR e.escalation_code LIKE ?)')
         q='%'+search.strip()[:120]+'%';params.extend([q]*4)
@@ -57,8 +88,15 @@ def escalation_queue(db_path=DEFAULT_DB, status='All', severity='All', category=
     con=_connect(db_path)
     try: df=pd.read_sql_query(sql,con,params=tuple(params+[limit]))
     finally: con.close()
-    if len(df): df.insert(3,'category_name',df['category'].map(ESCALATION_LABELS))
-    else: df['category_name']=pd.Series(dtype='object')
+    if len(df):
+        df.insert(3,'category_name',df['category'].map(ESCALATION_LABELS))
+        df['lifecycle_review'] = [
+            lifecycle_review_label(esc, ref)
+            for esc, ref in zip(df['status'], df['referral_status'])
+        ]
+    else:
+        df['category_name']=pd.Series(dtype='object')
+        df['lifecycle_review']=pd.Series(dtype='object')
     return df
 
 

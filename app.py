@@ -7,7 +7,7 @@ from pathlib import Path
 import streamlit as st
 import plotly.express as px
 from assignment_preview import preview_choices, preview_recommendation
-from escalation_dashboard import ESCALATION_LABELS, escalation_queue, escalation_summary, escalation_detail
+from escalation_dashboard import ESCALATION_LABELS, escalation_queue, escalation_summary, escalation_detail, REFERRAL_LIFECYCLE_FILTERS
 from workflow.referral_engine import WorkflowError
 from workflow_sandbox_page import render_sandbox
 from dashboard_data import (DEFAULT_DB, SNAPSHOT_UTC, overview, team_capacity, referral_queue,
@@ -201,16 +201,16 @@ elif page=='Assignment Preview':
                 st.error(f'Unable to preview this referral: {err}')
 
 elif page=='Escalation Management':
-    st.markdown('<div class="ns-notice">Historical demonstration snapshot as of November 15, 2026 (not live data for November 28). This page is read-only: no supervisor approvals, notifications, or record modifications occur here.</div>',unsafe_allow_html=True)
+    st.markdown('<div class="ns-notice">Historical demonstration snapshot as of November 15, 2026 (not live data). This page is read-only: no supervisor approvals, notifications, or record modifications occur here.</div>',unsafe_allow_html=True)
     summary=escalation_summary(DB)
     m1,m2,m3,m4=st.columns(4)
     m1.metric('Open escalations',f"{summary['open']:,}")
     m2.metric('Critical / high open',f"{summary['urgent_open']:,}")
     m3.metric('Referrals with open escalations',f"{summary['affected_referrals']:,}")
-    m4.metric('Closed escalations, active referral',f"{summary['closed_escalation_active_referral']:,}")
-    st.caption('The fourth metric demonstrates independent escalation and referral lifecycles. Counts reflect current synthetic records, not live alerts.')
+    m4.metric('Open escalations, closed referral',f"{summary['open_escalation_closed_referral']:,}")
+    st.caption('The fourth metric identifies review exceptions across independent escalation and referral lifecycles. These are synthetic historical records, not live alerts.')
     if summary['open_escalation_closed_referral']:
-        st.warning(f"Data-quality review: {summary['open_escalation_closed_referral']} open escalations are linked to closed referrals. These are synthetic governance exceptions to examine, not automatically corrected records.")
+        st.warning(f"Review required: {summary['open_escalation_closed_referral']} open escalations are linked to closed referrals. Use the Referral lifecycle filter below to inspect these exceptions; the underlying records are never automatically changed.")
     left,right=st.columns([1,1.2])
     with left:
         st.subheader('Escalations by Category')
@@ -230,12 +230,14 @@ elif page=='Escalation Management':
     severity=f2.selectbox('Severity',['All','Critical','High','Standard','Routine'])
     category=f3.selectbox('Category',['All']+list(ESCALATION_LABELS),format_func=lambda c: 'All categories' if c=='All' else f'{c} · {ESCALATION_LABELS[c]}')
     search=f4.text_input('Find referral, reviewer, or reason',placeholder='e.g. NS-00110')
-    queue=escalation_queue(DB,status,severity,category,search)
+    lifecycle=st.selectbox('Referral lifecycle', REFERRAL_LIFECYCLE_FILTERS,
+                           help='Cross-check escalation and referral status without modifying historical records.')
+    queue=escalation_queue(DB,status,severity,category,search,referral_lifecycle=lifecycle)
     st.caption(f'{len(queue):,} matching escalation records (up to 1,500 shown).')
-    display=queue[['escalation_id','referral','category','category_name','severity','status','reviewer','referral_status','opened_utc']].rename(columns={
+    display=queue[['escalation_id','referral','category','category_name','severity','status','reviewer','referral_status','lifecycle_review','opened_utc']].rename(columns={
         'escalation_id':'ID','referral':'Referral','category':'Code','category_name':'Category',
         'severity':'Severity','status':'Escalation status','reviewer':'Reviewer',
-        'referral_status':'Referral status','opened_utc':'Opened (UTC)'})
+        'referral_status':'Referral status','lifecycle_review':'Lifecycle review','opened_utc':'Opened (UTC)'})
     st.dataframe(display,hide_index=True,use_container_width=True,height=400)
     if not queue.empty:
         choices={f"#{int(row.escalation_id)} · {row.referral} · {row.category} · {row.status}":int(row.escalation_id) for row in queue.itertuples()}
@@ -251,6 +253,8 @@ elif page=='Escalation Management':
             st.write(f"**Referral:** {record['referral_code']} · **Category:** {record['escalation_code']} — {ESCALATION_LABELS.get(record['escalation_code'],'Other')}")
             st.write(f"**Assigned reviewer:** {record['reviewer_code'] or 'Not assigned'} · **Opened:** {record['opened_at_utc']} UTC")
             st.write(f"**Reason:** {record['reason']}")
+            if record['current_status']!='Closed' and record['referral_status']=='Closed':
+                st.warning('Review exception: this escalation remains open although its referral is closed. The two statuses are tracked independently; investigate the escalation and document a disposition rather than automatically closing or reopening either record.')
             if record['current_status']=='Closed':
                 st.success('This escalation is closed. Its associated referral has a separately maintained status.')
                 st.write(f"**Closure disposition:** {record['closure_disposition']} · **Closed:** {record['closed_at_utc']} UTC · **Closed by:** {record['closed_by_code']}")
@@ -270,7 +274,7 @@ else:
 
 **Isolated workflow sandbox:** Operations Overview, Referral Queue, Referral Detail, Team Capacity, Assignment Preview, Escalation Management, and introductory Workflow Analytics.
 
-**Implemented:** Local demonstration workflow actions on isolated database copies. **Next:** end-to-end integration, permission/security evaluation, and testing.
+**Implemented:** Local demonstration workflow actions on isolated database copies. **Remaining before production use:** real authentication, permission/security evaluation, healthcare integrations, and operational validation. Browser-tested synthetic referral workflows are available in the isolated sandbox.
 
 ### Technical stack
 Python · SQLite · pandas · Plotly · Streamlit
