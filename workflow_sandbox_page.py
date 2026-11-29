@@ -5,6 +5,7 @@ from dashboard_data import DEFAULT_DB, referral_detail
 from workflow.referral_engine import WorkflowError
 from workflow_sandbox import (
     new_token, sandbox_path, create_workspace, reset_workspace, sandbox_time,
+    resume_action_step,
     rows, staff, referrals, open_escalations, recent_audit, create_training_referral,
     transition_referral, outreach, change_escalation, recommendation,
     need_categories, documented_needs, record_need, request_priority,
@@ -34,11 +35,25 @@ def render_sandbox():
     st.markdown('''<div class="ns-notice">Local synthetic <strong>workflow demonstration</strong>. The staff selection below
     simulates role checks; it is <b>not authentication</b>. Changes are written only to a separately copied
     demonstration database, never to the bundled historical source.</div>''',unsafe_allow_html=True)
+    # A Streamlit browser refresh starts a new session. Persist the local
+    # demonstration workspace reference in the browser URL so refreshing does
+    # not silently switch the user to an empty sandbox. This is a synthetic
+    # workspace locator, not a login or access credential.
+    saved_token = st.query_params.get('northstar_sandbox')
+    try:
+        existing_db = sandbox_path(saved_token)
+        valid_saved_token = saved_token
+    except (TypeError, ValueError):
+        existing_db = None
+        valid_saved_token = None
     if 'sandbox_token' not in st.session_state:
-        st.session_state['sandbox_token'] = new_token()
-        st.session_state['sandbox_step'] = 1
+        st.session_state['sandbox_token'] = valid_saved_token or new_token()
     token = st.session_state['sandbox_token']
     db = sandbox_path(token)
+    if st.query_params.get('northstar_sandbox') != token:
+        st.query_params['northstar_sandbox'] = token
+    if 'sandbox_step' not in st.session_state:
+        st.session_state['sandbox_step'] = resume_action_step(db) if db.exists() else 1
     if not db.exists():
         st.info('Create an isolated working copy before performing test actions. The historical dataset stays read-only.')
         if st.button('Create my sandbox database',type='primary'):
