@@ -8,6 +8,7 @@ import unittest
 
 from outreach_validation import classify_contact_notes, note_conflict
 from workflow.referral_engine import ReferralEngine, WorkflowError
+from tests.referral_fixtures import prepare_referral
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'database/northstar_care_hub.sqlite'
@@ -49,6 +50,7 @@ class WorkflowRegressionTests(unittest.TestCase):
                                               received_at_utc='2026-11-29T12:00:00Z', reason='Regression fixture')
         self.engine.change_status(self.rid, actor_id=1, new_status='Under Review',
                                   reason='Review', at_utc='2026-11-29T12:01:00Z')
+        prepare_referral(self.db, self.rid, at_utc='2026-11-29T12:01:00Z')
         self.engine.change_status(self.rid, actor_id=1, new_status='Ready for Assignment',
                                   reason='Ready', at_utc='2026-11-29T12:02:00Z')
         self.engine.assign(self.rid, actor_id=25, coordinator_id=2,
